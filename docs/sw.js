@@ -3,7 +3,7 @@
    A new version installs in the background and waits: it takes over only on the next cold start (all tabs/windows
    closed), never in the middle of a measurement. There is deliberately no skipWaiting() and no clients.claim(). */
 
-const VERSION = '4460615fcc';
+const VERSION = 'b3127d866d';
 const CACHE = `deviator-${VERSION}`;
 const PRECACHE = [
   "./",
