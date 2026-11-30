@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { encodeShare, parseShare, shareText, SHARE_ORIGIN } from '../src/share.js';
+import { encodeShare, parseShare, shareText, SHARE_ORIGIN } from '../src/core/share.js';
 
 const T = { id: 'x', title: 'Seagull · Main & "nav" compass', createdAt: '2026-10-09T14:22:00Z', n: 8, rounds: 'stbd', dev: [-1.5, 2, 4, 3, -0.5, -3, -3.5, -3] };
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createStore, memoryStorage, normalizeTable, KEYS } from '../src/store.js';
+import { createStore, memoryStorage, normalizeTable, KEYS } from '../src/core/store.js';
 
 const DEV8 = [-1.5, 2, 4, 3, -0.5, -3, -3.5, -3];
 const fresh = () => { const storage = memoryStorage(); return { storage, store: createStore(storage) }; };

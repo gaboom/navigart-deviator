@@ -1,6 +1,6 @@
 /* 1 · Start */
 import { GLYPH, TRI_RIGHT } from '../ui/common.js';
-import { newSession } from '../session.js';
+import { newSession } from '../core/session.js';
 
 export function mount({ root, go, store, sess }) {
   const saved = store.listTables().length;

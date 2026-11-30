@@ -6,7 +6,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
-const out = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src');
+const out = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'public');
 fs.mkdirSync(path.join(out, 'icons'), { recursive: true });
 
 const BG = [0x00, 0x50, 0xc8];   // --acc, the START tile blue

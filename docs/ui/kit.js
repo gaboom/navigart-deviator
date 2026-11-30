@@ -2,7 +2,7 @@
    Ported from the signed-off mocks; DOM and canvas only (no storage, no routing). Every instrument that owns
    a timer or animation frame returns a dispose/cancel function so a screen can clean up when it is replaced. */
 
-import { norm, fmt3, roundDev, RAD } from '../math.js';
+import { norm, fmt3, roundDev, RAD } from '../core/math.js';
 
 export const HOLD_MS = 1200;
 export const $ = (s, r) => (r || document).querySelector(s);

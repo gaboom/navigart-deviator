@@ -1,1 +1,32 @@
+# Dependencies
 node_modules/
+
+# Test output and browser-test artefacts (Playwright, node:test, coverage)
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+.playwright/
+coverage/
+.nyc_output/
+e2e/screenshots/
+e2e/.shots/
+
+# Logs and temp files
+*.log
+npm-debug.log*
+*.tmp
+*.swp
+.cache/
+
+# OS and editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+
+# Local tool settings and secrets
+.env
+.env.*
+.claude/settings.local.json

@@ -1,7 +1,7 @@
 /* 2 · Setup: precision, starting heading, direction, chartplotter reference and variation. */
-import { fmt3, fmtDev, headingsFor } from '../math.js';
-import { APP_N } from '../store.js';
-import { withSetup, startMeasure } from '../session.js';
+import { fmt3, fmtDev, headingsFor } from '../core/math.js';
+import { APP_N } from '../core/store.js';
+import { withSetup, startMeasure } from '../core/session.js';
 import { TRI_RIGHT, TRI_LEFT, flash } from '../ui/common.js';
 
 const chips = (arr, on, fmt, key) =>

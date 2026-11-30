@@ -6,10 +6,15 @@
   "scripts": {
     "test": "node --test \"test/**/*.test.js\"",
     "build": "node scripts/build.mjs",
+    "build:check": "node scripts/build.mjs --check",
     "serve": "node scripts/serve.mjs",
-    "e2e": "node scripts/build.mjs && node --test \"e2e/**/*.test.mjs\""
+    "e2e": "node scripts/build.mjs && node --test \"e2e/**/*.test.mjs\"",
+    "verify": "npm test && npm run build:check && npm run e2e"
   },
   "devDependencies": {
     "playwright-core": "^1.56.1"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

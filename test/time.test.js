@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nowUtc, isIsoUtc, fmtTime } from '../src/time.js';
+import { nowUtc, isIsoUtc, fmtTime } from '../src/core/time.js';
 
 test('nowUtc is the shortest ISO-8601 UTC form', () => {
   assert.equal(nowUtc(new Date(Date.UTC(2026, 10, 17, 21, 15, 8, 999))), '2026-11-17T21:15:08Z');

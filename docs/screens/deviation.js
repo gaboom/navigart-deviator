@@ -1,7 +1,7 @@
 /* 5 · Deviation & converter: chart, header with rename, barrel tape, Compass ↔ Magnetic ↔ True, share. */
-import { fitTable, convert, norm, fmt3, fmtSigned } from '../math.js';
-import { fmtTime } from '../time.js';
-import { shareText } from '../share.js';
+import { fitTable, convert, norm, fmt3, fmtSigned } from '../core/math.js';
+import { fmtTime } from '../core/time.js';
+import { shareText } from '../core/share.js';
 import { esc, renameHtml, bindRename, flash } from '../ui/common.js';
 import { $ as q, Tape, stepper, drawCurve, onResize, renderTapeMarks } from '../ui/kit.js';
 

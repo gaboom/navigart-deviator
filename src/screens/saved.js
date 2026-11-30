@@ -1,6 +1,6 @@
 /* 6 · Saved tables: open, rename inline, hold to delete. */
-import { fmtDev, roundDev } from '../math.js';
-import { fmtTime } from '../time.js';
+import { fmtDev, roundDev } from '../core/math.js';
+import { fmtTime } from '../core/time.js';
 import { esc, renameHtml, bindRename } from '../ui/common.js';
 import { hold, HOLD_MS } from '../ui/kit.js';
 

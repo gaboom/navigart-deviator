@@ -1,0 +1,30 @@
+# Verifies every push and pull request: unit tests, docs/ is the current build of src/, and the browser tests.
+# Deployment itself is GitHub Pages serving the docs/ folder of main (see AGENTS.md, "Deployment").
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Unit tests
+        run: npm test
+      - name: docs/ matches a fresh build of src/
+        run: npm run build:check
+      - name: Install Chromium
+        run: npx playwright-core install --with-deps chromium
+      - name: Browser tests
+        run: npm run e2e

@@ -1,10 +1,10 @@
 /* 3 · Measure: steer a compass course, read the chartplotter COG, step through the headings of one round.
    The raw COG is stored; deviation is derived from it (session.js). Edits are staged in `draft` until FINISH. */
-import { fmt3, fmtSigned } from '../math.js';
+import { fmt3, fmtSigned } from '../core/math.js';
 import {
   withSetup, goTo, setCog, markMeasured, finishDraft, abortDraft,
   draftCc, draftCogAt, draftMeasuredAt, draftComplete, draftDevAt
-} from '../session.js';
+} from '../core/session.js';
 import { $ as q, Tape, stepper, hold, HOLD_MS, onResize, renderTapeMarks } from '../ui/kit.js';
 import { flash } from '../ui/common.js';
 

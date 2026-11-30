@@ -19,7 +19,7 @@ This document defines **how** Deviator is architected, implemented, and verified
 - During Mode A measurement on steered compass course $CC_i$ with chartplotter reading $COG_i$:
   $$MC_i = \begin{cases} COG_i - V & \text{if reference is TRUE} \\ COG_i & \text{if reference is MAGNETIC} \end{cases}$$
   $$\delta_i = \operatorname{wrap}_{[-180^\circ, +180^\circ)}(MC_i - CC_i)$$
-- **The raw chartplotter reading is the source of truth.** A measurement stores $COG_i$ only; $\delta_i$ is always *derived* from it using the session's current reference and variation (`deviationFromCog` in `src/math.js`). Correcting variation or the `°M`/`°T` reference during a swing therefore re-derives every measured heading (the `°M`/`°T` toggle states what the plotter displays, it is not a view preference). Review and Save derive $\delta_i$ the same way, and neither `ref` nor `var` is persisted on the saved table.
+- **The raw chartplotter reading is the source of truth.** A measurement stores $COG_i$ only; $\delta_i$ is always *derived* from it using the session's current reference and variation (`deviationFromCog` in `src/core/math.js`). Correcting variation or the `°M`/`°T` reference during a swing therefore re-derives every measured heading (the `°M`/`°T` toggle states what the plotter displays, it is not a view preference). Review and Save derive $\delta_i$ the same way, and neither `ref` nor `var` is persisted on the saved table.
 - Rounding is **symmetric (half away from zero)** everywhere a deviation or variation is rounded for display or storage (`Math.round(-2.5)` would give `−2`), and `−0` is never displayed.
 
 ### 1.2 5-Coefficient Harmonic Fit
@@ -41,7 +41,7 @@ By discrete Fourier orthogonality over evenly spaced points:
   Using user-supplied current variation $V_{\text{current}}$ (never stored on the saved table):
   $$\text{Compass Error}(CC) = V_{\text{current}} + \delta(CC), \qquad TC = norm(MC + V_{\text{current}}) = norm(CC + \text{Compass Error}(CC))$$
 
-### 1.4 Offline WMM2025 Magnetic Variation (`src/wmm.js`)
+### 1.4 Offline WMM2025 Magnetic Variation (`src/core/wmm.js`)
 - **Full degree-12** World Magnetic Model (WMM2025, epoch `2025.0`, valid to `2030.0`, Schmidt semi-normalized Gauss coefficients $g_n^m, h_n^m$ and secular variation $\dot{g}_n^m, \dot{h}_n^m$, 90 rows, ~2 KB of coefficients) evaluates magnetic declination at `(lat, lon, date)` offline and matches NOAA's published test values to `< 0.01°`. The coefficient table is generated from NOAA's `WMM.COF` (public domain), never retyped; `test/wmm.test.js` asserts it equals `test/fixtures/WMM2025.COF` and reproduces `test/fixtures/WMM2025_TEST_VALUES.txt`.
 - **Why not degree 6** (the earlier `< 2.5 KB` / `< 0.1°` target): measured against degree 12 at sea level within $\pm 60^\circ$ latitude, truncating to degree 6 errs by more than `1°` at ~7 % of positions (worst ≈ `3.8°`) and hand-copied coefficients had 14 typos. After `2030.0` the model is extrapolated and a new WMM release must be embedded.
 - When the user selects `TRUE` reference on Setup and variation has not been manually edited, `detectVariation()` (a Promise that always resolves) requests `navigator.geolocation.getCurrentPosition` (`timeout: 4000ms`), rounds the computed declination half-away-from-zero to an integer degree in $[-30^\circ, +30^\circ]$, and resolves `{ variation: 0, source: 'fallback' }` on error, timeout, missing API or permission denial.
@@ -130,10 +130,26 @@ By discrete Fourier orthogonality over evenly spaced points:
   - **Page 6 (`saved.html`)**: Signed off (empty default `title` shows local `+TZ` timestamp, silent `+TZ ↔ Z` toggle, top metadata line `PORT`/`STBD`/`PORT-STBD <n>x HEADING · D AVG <x>° MAX <y>`, clean subtitle without `"Tap to open"`, inline `RENAME` + compass-type examples, `1200ms` hold `DELETE`).
   - **Page 7 (`settings.html`)**: Signed off (`Appearance` Light/Night/Auto, `Language`, `About`, `1200ms` hold `ERASE ALL DATA`, `CLOSE`; debug GPS cross-check removed).
   - *(Removed states: `confirm.html` → inline `1200ms` holds; `save.html` → instant UTC save + inline rename; `measure-complete.html` → `FINISH` on `measure.html`.)*
+- **Source layout** (one directory per role; each file has a single reason to change):
+  ```
+  src/
+    core/      pure logic, no DOM: math, wmm, time, store (the only localStorage user), session, share
+    app/       boot (main.js) and the state router (router.js)
+    ui/        kit.js (tape, chart, hold, stepper), shell.js (theme, guards, back trap), common.js (escaping, rename editor)
+    screens/   one module per screen: start, setup, measure, review, deviation, saved, settings
+    styles/    app.css (tokens, shared instruments), screens.css (per-screen, scoped under .app.<screen>)
+    public/    files served as they are at the site root: index.html, 404.html, manifest.webmanifest, favicons, icons/
+  test/        unit tests for src/core (node:test) and NOAA fixtures
+  e2e/         browser tests (Playwright, dev only)
+  scripts/     build.mjs, serve.mjs, make-icons.mjs, sw.template.js
+  docs/        generated site (GitHub Pages root), never edited by hand
+  WIP/mock/    the signed-off prototype, kept as the visual reference
+  ```
+  Dependency direction: `screens → ui → core`, and `app → screens`; `core` imports nothing outside `core`.
 - **Production Build (`src/` → `docs/`) — Status & Commands**:
-  - **Logic modules** are plain ES modules with no dependencies and no DOM: `src/math.js` (norm/wrap, harmonic fit, `toMC`/`toCC`, conversion, deviation derivation, `snapHeading`), `src/wmm.js` (WMM2025), `src/time.js` (UTC/local timestamps), `src/store.js` (the only `localStorage` user; validates on read, never throws), `src/session.js` (the measurement state machine: raw COG per round and heading, staged `draft`, `normalizeActive` validation of resumed state), `src/share.js` (hash encode/parse and the chat text).
-  - **UI**: `src/main.js` (boot, import, resume), `src/router.js` (one mounted screen at a time, persists `deviator.nav`), `src/screens/*.js` (one module per screen, each `mount(ctx) → dispose`), `src/ui/kit.js` (Tape, `drawCurve`, `hold`, `stepper`, ported from the mocks and returning disposers), `src/ui/shell.js` (theme, guards, tilt guard, back trap), `src/ui/common.js` (escaping, rename editor), `src/app.css` + `src/screens.css`. **All user text goes through `esc()` before `innerHTML`** (titles arrive from share links).
-  - **Commands** (`package.json`): `npm test` (unit, `node:test`, no installs, run after any change under `src/`), `npm run build` (copy `src/` → `docs/`, write `docs/sw.js` with the precache list and a content-hash version), `npm run serve` (static server for `docs/` on port 8080), `npm run e2e` (build, then Playwright against Chromium; the only dev dependency is `playwright-core`; set `E2E_SHOTS=<dir>` to save screenshots). `docs/` is committed build output: run `npm run build` before committing `src/` changes. Icons come from `node scripts/make-icons.mjs` (zero-dependency PNG/ICO encoder; outputs committed).
+  - **Logic modules** are plain ES modules with no dependencies and no DOM: `src/core/math.js` (norm/wrap, harmonic fit, `toMC`/`toCC`, conversion, deviation derivation, `snapHeading`), `src/core/wmm.js` (WMM2025), `src/core/time.js` (UTC/local timestamps), `src/core/store.js` (the only `localStorage` user; validates on read, never throws), `src/core/session.js` (the measurement state machine: raw COG per round and heading, staged `draft`, `normalizeActive` validation of resumed state), `src/core/share.js` (hash encode/parse and the chat text).
+  - **UI**: `src/app/main.js` (boot, import, resume), `src/app/router.js` (one mounted screen at a time, persists `deviator.nav`), `src/screens/*.js` (one module per screen, each `mount(ctx) → dispose`), `src/ui/kit.js` (Tape, `drawCurve`, `hold`, `stepper`, ported from the mocks and returning disposers), `src/ui/shell.js` (theme, guards, tilt guard, back trap), `src/ui/common.js` (escaping, rename editor), `src/styles/app.css` + `src/styles/screens.css`. **All user text goes through `esc()` before `innerHTML`** (titles arrive from share links).
+  - **Commands** (`package.json`): `npm test` (unit, `node:test`, no installs, run after any change under `src/`), `npm run build` (`src/` → `docs/`, write `docs/sw.js` with the precache list and a content-hash version), `npm run build:check` (fails if `docs/` is not identical to a fresh build), `npm run verify` (unit tests + build check + browser tests, the same three steps CI runs), `npm run serve` (static server for `docs/` on port 8080), `npm run e2e` (build, then Playwright against Chromium; the only dev dependency is `playwright-core`; set `E2E_SHOTS=e2e/screenshots` (git-ignored) to save screenshots). `docs/` is committed build output: run `npm run build` before committing `src/` changes. Icons come from `node scripts/make-icons.mjs` (zero-dependency PNG/ICO encoder; outputs committed).
   - **Tests**: 55 unit tests (formulas, NOAA WMM2025 reference data, storage corruption, session transitions, share parsing) and 26 browser tests (`e2e/`): the full flow, resume after reload, abort/back semantics, damaged stored state, share import (silent, once, XSS-safe, invalid), the viewport × theme × screen matrix with overflow and console-error checks, behaviours (raw-COG re-derivation, second round, staged re-measure, rename, delete/erase holds, geolocation) and offline operation with the service worker.
   - **Service worker**: cache-first precache of the whole app. It has no `skipWaiting()` and no `clients.claim()`, so a new version installs in the background and takes over only on the next cold start (a test enforces this). `404.html` is served by GitHub Pages for unknown paths and is not precached.
   - Production deliberately differs from the mock in: setup `BACK`; origin-aware `deviation` `CLOSE`; circular `snapHeading`; symmetric rounding in `fmtSigned`/variation; staged-draft abort semantics; local icons; full degree-12 WMM with correct coefficients (the mock's embedded table has 14 wrong values and is degree 6); measured readings re-derived from raw COG.
@@ -141,3 +157,27 @@ By discrete Fourier orthogonality over evenly spaced points:
   1. **Done**: flow audit, router, session model, all 7 screens, share import/export, local icons, manifest, offline service worker, `404.html`, build script, unit and browser tests (viewport × theme matrix included).
   2. **Before going live**: test on real devices (iOS Safari and Android Chrome: install to home screen, orientation lock, offline cold start, geolocation prompt, share sheet, 1200 ms holds with gloves/wet fingers), then enable GitHub Pages on `docs/` with the `deviator.navigart.net` CNAME.
   3. **Later (v2)**: rich link previews in messaging apps (URL `#hash` fragments are invisible to scrapers and static meta tags), `manifest.json` `protocol_handlers` / deep links, a second language, an in-app prompt when a new version is waiting, and embedding a new WMM release after `2030.0`.
+
+---
+
+## 5. Deployment (GitHub Pages, `docs/` on `main`)
+
+The site is the `docs/` folder of `main`, served at `https://deviator.navigart.net`. There is no deploy workflow: pushing `main` publishes. CI (`.github/workflows/ci.yml`) runs on every push and pull request and checks unit tests, that `docs/` equals a fresh build of `src/`, and the browser tests.
+
+**One-time setup** (repository owner):
+1. **Settings → Pages → Build and deployment**: Source *Deploy from a branch*, branch `main`, folder `/docs`.
+2. **Settings → Pages → Custom domain**: `deviator.navigart.net` (the `docs/CNAME` file already holds it, and `docs/.nojekyll` switches Jekyll off).
+3. **DNS** at the `navigart.net` provider: a `CNAME` record `deviator` → `gaboom.github.io` (no `A` records needed for a subdomain).
+4. When GitHub has issued the certificate, tick **Enforce HTTPS**. HTTPS is required: service workers, geolocation and the install prompt do not work without it.
+
+**Release routine**:
+1. Edit `src/`; `npm run verify` (it rebuilds `docs/` through the e2e step).
+2. Commit `src/` and the regenerated `docs/` together, push `main`. Pages publishes within a couple of minutes.
+3. Open the site once online. The new service worker installs in the background and takes over on the next cold start (all app windows closed), never mid-measurement.
+
+**Rollback**: `git revert` the release commit and push. Phones that already took the newer worker move to the reverted build on their next cold start, because the cache version is a hash of the shipped files.
+
+**Things to know**:
+- Pages answers every request with `Cache-Control: max-age=600`. The worker precaches with `cache: 'reload'`, so one install never mixes files from two deployments; `sw.js` itself is always revalidated by the browser.
+- Unknown paths get `docs/404.html` (not precached). The app has no deep routes: sharing uses only the `#t=v1&…` hash on `/`.
+- The WMM2025 model is valid until `2030.0`. Before then embed the next NOAA release in `src/core/wmm.js` (the unit tests compare against the fixture files in `test/fixtures/`).

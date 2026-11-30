@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as S from '../src/session.js';
-import { headingsFor } from '../src/math.js';
+import * as S from '../src/core/session.js';
+import { headingsFor } from '../src/core/math.js';
 
 const ready = (setup = {}) => S.startMeasure(S.withSetup(S.newSession(), setup));
 

@@ -3,7 +3,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, newPage, overflow, VIEWPORTS } from './helpers.mjs';
-import * as S from '../src/session.js';
+import * as S from '../src/core/session.js';
 
 let env;
 before(async () => { env = await launch(); });

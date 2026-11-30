@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   norm, wrap180, round05, roundDev, fmt3, fmtDev, fmtSigned, headingsFor, steerHeading, snapHeading,
   mcFromCog, deviationFromCog, defaultCog, consolidate, fit, fitTable, convert, RAD
-} from '../src/math.js';
+} from '../src/core/math.js';
 
 const close = (a, b, eps = 1e-9, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg ?? ''} expected ${b}, got ${a}`);
 

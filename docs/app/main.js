@@ -1,17 +1,17 @@
 /* Boot: storage, theme, shell guards, share-link import, resume, service worker. */
-import { createStore, browserStorage } from './store.js';
-import { normalizeActive } from './session.js';
-import { detectVariation } from './wmm.js';
-import { parseShare } from './share.js';
+import { createStore, browserStorage } from '../core/store.js';
+import { normalizeActive } from '../core/session.js';
+import { detectVariation } from '../core/wmm.js';
+import { parseShare } from '../core/share.js';
 import { createRouter } from './router.js';
-import { applyTheme, followSystemTheme, installGuards, installBackTrap } from './ui/shell.js';
-import * as start from './screens/start.js';
-import * as setup from './screens/setup.js';
-import * as measure from './screens/measure.js';
-import * as review from './screens/review.js';
-import * as deviation from './screens/deviation.js';
-import * as saved from './screens/saved.js';
-import * as settings from './screens/settings.js';
+import { applyTheme, followSystemTheme, installGuards, installBackTrap } from '../ui/shell.js';
+import * as start from '../screens/start.js';
+import * as setup from '../screens/setup.js';
+import * as measure from '../screens/measure.js';
+import * as review from '../screens/review.js';
+import * as deviation from '../screens/deviation.js';
+import * as saved from '../screens/saved.js';
+import * as settings from '../screens/settings.js';
 
 const storage = browserStorage();
 const persistent = (() => { try { return storage === globalThis.localStorage; } catch (e) { return false; } })();

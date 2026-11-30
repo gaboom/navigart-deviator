@@ -3,11 +3,18 @@
    A new version installs in the background and waits: it takes over only on the next cold start (all tabs/windows
    closed), never in the middle of a measurement. There is deliberately no skipWaiting() and no clients.claim(). */
 
-const VERSION = 'b3127d866d';
+const VERSION = '060c5339d7';
 const CACHE = `deviator-${VERSION}`;
 const PRECACHE = [
   "./",
-  "./app.css",
+  "./app/main.js",
+  "./app/router.js",
+  "./core/math.js",
+  "./core/session.js",
+  "./core/share.js",
+  "./core/store.js",
+  "./core/time.js",
+  "./core/wmm.js",
   "./favicon.ico",
   "./favicon.svg",
   "./icons/apple-touch-icon.png",
@@ -15,11 +22,7 @@ const PRECACHE = [
   "./icons/icon-512.png",
   "./icons/icon-maskable-512.png",
   "./index.html",
-  "./main.js",
   "./manifest.webmanifest",
-  "./math.js",
-  "./router.js",
-  "./screens.css",
   "./screens/deviation.js",
   "./screens/measure.js",
   "./screens/review.js",
@@ -27,18 +30,17 @@ const PRECACHE = [
   "./screens/settings.js",
   "./screens/setup.js",
   "./screens/start.js",
-  "./session.js",
-  "./share.js",
-  "./store.js",
-  "./time.js",
+  "./styles/app.css",
+  "./styles/screens.css",
   "./ui/common.js",
   "./ui/kit.js",
-  "./ui/shell.js",
-  "./wmm.js"
+  "./ui/shell.js"
 ];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(PRECACHE)));
+  /* cache: 'reload' bypasses the browser HTTP cache (GitHub Pages sends max-age=600), so one install can never mix
+     files from two deployments. */
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(PRECACHE.map(url => new Request(url, { cache: 'reload' })))));
 });
 
 self.addEventListener('activate', event => {

@@ -8,7 +8,9 @@ const CACHE = `deviator-${VERSION}`;
 const PRECACHE = __PRECACHE__;
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(PRECACHE)));
+  /* cache: 'reload' bypasses the browser HTTP cache (GitHub Pages sends max-age=600), so one install can never mix
+     files from two deployments. */
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(PRECACHE.map(url => new Request(url, { cache: 'reload' })))));
 });
 
 self.addEventListener('activate', event => {

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { COEFF, EPOCH, VALID_UNTIL, decimalYear, declinationAt, declination, toVariation, detectVariation } from '../src/wmm.js';
+import { COEFF, EPOCH, VALID_UNTIL, decimalYear, declinationAt, declination, toVariation, detectVariation } from '../src/core/wmm.js';
 
 const fixture = name => fs.readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8').split(/\r?\n/);
 

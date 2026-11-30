@@ -1,6 +1,6 @@
 /* 4 · Review: harmonic curve, per-heading table, hold to measure again, save. */
-import { fit, fmt3, fmtDev, headingsFor } from '../math.js';
-import { roundDevs, tableFromSession, hasBothRounds, missingRound, startRemeasure, startSecondRound, gridIndex } from '../session.js';
+import { fit, fmt3, fmtDev, headingsFor } from '../core/math.js';
+import { roundDevs, tableFromSession, hasBothRounds, missingRound, startRemeasure, startSecondRound, gridIndex } from '../core/session.js';
 import { $ as q, drawCurve, hold, HOLD_MS, onResize } from '../ui/kit.js';
 
 export function mount({ root, go, store, sess, notify }) {
