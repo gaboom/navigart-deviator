@@ -1,0 +1,9 @@
+{
+  "name": "navigart-deviator",
+  "private": true,
+  "type": "module",
+  "description": "Deviator: offline-first compass deviation PWA. No runtime dependencies; tests use only node:test.",
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\""
+  }
+}
