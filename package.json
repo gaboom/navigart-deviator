@@ -4,6 +4,12 @@
   "type": "module",
   "description": "Deviator: offline-first compass deviation PWA. No runtime dependencies; tests use only node:test.",
   "scripts": {
-    "test": "node --test \"test/**/*.test.js\""
+    "test": "node --test \"test/**/*.test.js\"",
+    "build": "node scripts/build.mjs",
+    "serve": "node scripts/serve.mjs",
+    "e2e": "node scripts/build.mjs && node --test \"e2e/**/*.test.mjs\""
+  },
+  "devDependencies": {
+    "playwright-core": "^1.56.1"
   }
 }
