@@ -9,8 +9,8 @@
 <style>
   .app {
     grid-template-columns:1fr 1fr;
-    grid-template-rows:1.618fr 2.618fr 1fr;
-    grid-template-areas:"brand brand" "start start" "saved settings";
+    grid-template-rows:1.618fr 2.618fr 1fr auto;
+    grid-template-areas:"brand brand" "start start" "saved settings" "foot foot";
   }
   #brand, #start { justify-content:center; gap:4cqh; }
   #brand { grid-area:brand; }
@@ -29,20 +29,28 @@
   .btn { line-height:.95; margin-bottom:-.08em; }
   .name { font-size:clamp(28px,9cqw,54px); font-weight:300; letter-spacing:.14em; line-height:.82; }
   .state { font-size:clamp(12px,3.5cqw,18px); line-height:1.45; margin-bottom:-.15em; }
+  #foot {
+    grid-area:foot; display:flex; align-items:center; justify-content:center; gap:.35em;
+    height:clamp(22px,3.2cqh,28px); padding:0 clamp(8px,2.4cqw,16px);
+    background:var(--tile2); color:var(--muted);
+    font-size:clamp(8.5px,2.15cqw,12px); letter-spacing:.08em; line-height:1;
+    text-transform:uppercase; font-weight:600; white-space:nowrap;
+  }
+  #foot a:hover, #foot a:active, #brandLink:hover, #brandLink:active { color:var(--fg); }
 </style>
 </head>
 <body>
 <div class="app" id="app">
   <div class="t" id="brand">
-    <div class="headrow">
+    <a class="headrow" id="brandLink" href="https://deviator.navigart.net" target="_blank" rel="noopener noreferrer">
       <div class="name">DEVIATOR</div>
       <svg viewBox="0 13 120 54" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
         <line x1="4" y1="40" x2="116" y2="40" stroke-width="1.5" opacity=".5"/>
         <path d="M4 40 C 24 6, 44 6, 60 40 S 96 74, 116 40"/>
         <circle cx="60" cy="40" r="5" fill="currentColor"/>
       </svg>
-    </div>
-    <div class="state">Swing your compass. Measure your deviation.<br>Save deviation table to convert any course.<br>Persist and use offline on any device.</div>
+    </a>
+    <div class="state">Swing your compass. Measure your deviation.<br>Save deviation to convert any course.<br>Persist and use offline on any device.</div>
   </div>
   <a class="t acc" id="start" href="setup.html">
     <div class="v start-row">
@@ -63,7 +71,7 @@
         <line x1="11" y1="10" x2="11" y2="24"/>
       </svg>
     </div>
-    <div class="btn">Deviation table</div>
+    <div class="btn">Deviation</div>
   </a>
   <a class="t alt" id="settings" href="settings.html?from=start.html">
     <div class="headrow">
@@ -75,6 +83,7 @@
     </div>
     <div class="btn">Preferences</div>
   </a>
+  <div id="foot"><span><a href="https://github.com/gaboom/navigart-deviator/blob/main/LICENCE.md" target="_blank" rel="noopener noreferrer">&copy;</a> <a href="https://github.com/gaboom/navigart-deviator" target="_blank" rel="noopener noreferrer">2026</a> <a href="https://navigart.net" target="_blank" rel="noopener noreferrer">NAVIGART</a> by G&aacute;bor Csipek-Czigola</span></div>
 </div>
 <script src="shared.js"></script>
 <script>
@@ -82,7 +91,7 @@
   const tables = Mock.loadTables();
   if (!tables.length) {
     document.getElementById('saved').remove();
-    document.getElementById('app').style.gridTemplateAreas = '"brand brand" "start start" "settings settings"';
+    document.getElementById('app').style.gridTemplateAreas = '"brand brand" "start start" "settings settings" "foot foot"';
   } else {
     document.querySelector('#saved .k').textContent = `Open saved · ${tables.length}`;
   }

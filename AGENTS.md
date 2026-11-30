@@ -19,6 +19,8 @@ This document defines **how** Deviator is architected, implemented, and verified
 - During Mode A measurement on steered compass course $CC_i$ with chartplotter reading $COG_i$:
   $$MC_i = \begin{cases} COG_i - V & \text{if reference is TRUE} \\ COG_i & \text{if reference is MAGNETIC} \end{cases}$$
   $$\delta_i = \operatorname{wrap}_{[-180^\circ, +180^\circ)}(MC_i - CC_i)$$
+- **The raw chartplotter reading is the source of truth.** A measurement stores $COG_i$ only; $\delta_i$ is always *derived* from it using the session's current reference and variation (`deviationFromCog` in `src/math.js`). Correcting variation or the `°M`/`°T` reference during a swing therefore re-derives every measured heading (the `°M`/`°T` toggle states what the plotter displays, it is not a view preference). Review and Save derive $\delta_i$ the same way, and neither `ref` nor `var` is persisted on the saved table.
+- Rounding is **symmetric (half away from zero)** everywhere a deviation or variation is rounded for display or storage (`Math.round(-2.5)` would give `−2`), and `−0` is never displayed.
 
 ### 1.2 5-Coefficient Harmonic Fit
 Given $n \in \{4, 6, 8, 10, 12\}$ evenly spaced compass headings $H_i = i \cdot \frac{360^\circ}{n}$ and consolidated deviations $d_i$ (in degrees):
@@ -31,17 +33,18 @@ By discrete Fourier orthogonality over evenly spaced points:
 
 ### 1.3 Course Conversion ($CC \leftrightarrow MC \leftrightarrow TC$)
 - **Forward ($CC \to MC$)**: `toMC(cc) = norm(cc + dev(cc))`
-- **Inverse ($MC \to CC$)**: Fixed-point iteration converges to machine precision within 10 steps for all realistic deviation magnitudes ($|\delta| < 30^\circ$):
+- **Inverse ($MC \to CC$)**: Fixed-point iteration $c \leftarrow MC - \delta(c)$ converges geometrically with ratio $\lvert d\delta/dc \rvert \approx 0.017 \times$ (degrees of harmonic amplitude), i.e. about $0.2$ for a $10^\circ$ curve. Iterate until the step is below $10^{-10\circ}$ (cap 100) rather than a fixed 10 steps, which only reaches $\sim 10^{-3\circ}$ on a $30^\circ$ curve:
   ```js
-  const toCC = mc => { let c = mc; for (let i = 0; i < 10; i++) c = mc - dev(c); return norm(c); };
+  const toCC = mc => { let c = mc; for (let i = 0; i < 100; i++) { const next = mc - dev(c), done = Math.abs(next - c) < 1e-10; c = next; if (done) break; } return norm(c); };
   ```
 - **True Course & Compass Error (Conversion Time)**:
   Using user-supplied current variation $V_{\text{current}}$ (never stored on the saved table):
   $$\text{Compass Error}(CC) = V_{\text{current}} + \delta(CC), \qquad TC = norm(MC + V_{\text{current}}) = norm(CC + \text{Compass Error}(CC))$$
 
 ### 1.4 Offline WMM2025 Magnetic Variation (`src/wmm.js`)
-- Degree-6 World Magnetic Model (WMM2025, epoch `2025.0`, Schmidt semi-normalized Gauss coefficients $g_n^m, h_n^m$ and secular variation $\dot{g}_n^m, \dot{h}_n^m$) evaluates magnetic declination at `(lat, lon, date)` in `< 2.5 KB` with `< 0.1°` accuracy across navigable latitudes.
-- When the user selects `TRUE` reference on Setup and variation has not been manually edited, `detectVariation()` requests `navigator.geolocation.getCurrentPosition` (`timeout: 4000ms`), rounds the computed declination to the nearest integer degree in $[-30^\circ, +30^\circ]$, and falls back to `0°` on error or permission denial.
+- **Full degree-12** World Magnetic Model (WMM2025, epoch `2025.0`, valid to `2030.0`, Schmidt semi-normalized Gauss coefficients $g_n^m, h_n^m$ and secular variation $\dot{g}_n^m, \dot{h}_n^m$, 90 rows, ~2 KB of coefficients) evaluates magnetic declination at `(lat, lon, date)` offline and matches NOAA's published test values to `< 0.01°`. The coefficient table is generated from NOAA's `WMM.COF` (public domain), never retyped; `test/wmm.test.js` asserts it equals `test/fixtures/WMM2025.COF` and reproduces `test/fixtures/WMM2025_TEST_VALUES.txt`.
+- **Why not degree 6** (the earlier `< 2.5 KB` / `< 0.1°` target): measured against degree 12 at sea level within $\pm 60^\circ$ latitude, truncating to degree 6 errs by more than `1°` at ~7 % of positions (worst ≈ `3.8°`) and hand-copied coefficients had 14 typos. After `2030.0` the model is extrapolated and a new WMM release must be embedded.
+- When the user selects `TRUE` reference on Setup and variation has not been manually edited, `detectVariation()` (a Promise that always resolves) requests `navigator.geolocation.getCurrentPosition` (`timeout: 4000ms`), rounds the computed declination half-away-from-zero to an integer degree in $[-30^\circ, +30^\circ]$, and resolves `{ variation: 0, source: 'fallback' }` on error, timeout, missing API or permission denial.
 
 ---
 
@@ -54,7 +57,8 @@ By discrete Fourier orthogonality over evenly spaced points:
    - Hero numerals are sized with `cqw`/`cqh` from `.app` (never nest `container-type: inline-size` on grid children that also use `cqh`, and always set `contain: size` on `<canvas>` elements so HiDPI `cv.width = w * dpr` buffer scaling never feeds back into CSS Flex/Grid intrinsic track widths).
    - Use Golden Ratio ($\varphi = 1.618$) proportions when dividing rows, gaps, or internal component geometry.
 2. **Heading Tape, Discrete Slider & Steppers**:
-   - **Setup Discrete Starting-Heading Slider (`.dslider`)**: Single-line rail with a physical sliding thumb (`.dthumb`) that tracks horizontal pointer drag 1:1 and snaps to the $n \in \{6, 8, 12\}$ evenly spaced headings. Vertical internal split uses Golden Ratio powers ($\varphi^{-2} = 38.2\%$ from top to number center, $\varphi^{-2} = 38.2\%$ from number center to ruler line at $76.4\%$, and $\varphi^{-3} = 23.6\%$ below the ruler line) so unselected numbers have strictly equal space above and below. When switching from higher precision to lower precision, `snapHeading(cur, H)` rounds the current starting heading to the nearest available heading in `H` (breaking equal-distance ties downward in the first half $< 180^\circ$ and upward in the second half $\ge 180^\circ$).
+   - **Setup Discrete Starting-Heading Slider (`.dslider`)**: Single-line rail with a physical sliding thumb (`.dthumb`) that tracks horizontal pointer drag 1:1 and snaps to the $n \in \{6, 8, 12\}$ evenly spaced headings. Vertical internal split uses Golden Ratio powers ($\varphi^{-2} = 38.2\%$ from top to number center, $\varphi^{-2} = 38.2\%$ from number center to ruler line at $76.4\%$, and $\varphi^{-3} = 23.6\%$ below the ruler line) so unselected numbers have strictly equal space above and below. When switching from higher precision to lower precision, `snapHeading(cur, H)` rounds the current starting heading to the nearest available heading in `H` (measuring distance **circularly** and breaking equal-distance ties toward north: downward in the first half $< 180^\circ$ and upward in the second half $\ge 180^\circ$, so the rule is mirror-symmetric; e.g. `12x → 6x` at `330°` gives `000°`. The prototype's non-circular version returned `300°`).
+   - **Setup Back (production-only addition)**: the bottom row is `[ ◀ BACK | START ▶ ]` using the `#nav` proportions (`1fr 2.8fr`, START keeps the accent). BACK is a plain tap (no hold, setup holds nothing worth protecting) and returns to `start`. Setup choices persist in `deviator.active` (`screen: 'setup'`) so a reload resumes there.
    - **Setup & Inline Variation Steppers (`#vm`, `#vp`)**: When variation is positive (`+E`), the `+` button renders in the selected (`.on`) state and flashes unselected (`.flash` / `:active`) while tapped; when negative (`−W`), the `−` button renders `.on` and flashes unselected while tapped; when `0°`, both buttons render unselected.
    - **Measurement COG Instrument (`#cogZone`) & Cylindrical Barrel Tape (`Tape`)**:
      - **Physics-like 1:1 cylindrical barrel drag, zero momentum, plain tap is a no-op**: Pointer capture tracks continuous floating-point degrees (`vFloat`, `ppd` scaled to fit cleanly) with $\sin\theta$ cylindrical tick projection, edge alpha falloff, upper grip ticks, a lower lubber line that stops below the `10°` numbers (`h * 0.50`), and smooth spring-snap to the integer degree on pointer release. On `measure.html`, `Tape` draws the deviation band between `CC` (`steer(k)`) and `MC` (`vFloat` in `°M`, `vFloat - vr` in `°T`) in translucent accent color, plus a muted variation band between `MC` and `TC` (`vFloat`) in `°T`, and positions zero-layout-impact boundary labels below `#tapeT` (`CC` and `MC` in `°M` when deviation $\ne 0$; `CC`, `MC`, and `TC` in `°T`, stacking coincident marks vertically on separate lines under one centered tick). Paired with pronounced `−` and `+` buttons (`1 tap = ±1°`, press-and-hold repeats every `90ms` after a `450ms` delay).
@@ -70,15 +74,17 @@ By discrete Fourier orthogonality over evenly spaced points:
    - All triangles are scaled larger (`clamp(19px, 5.2cqw, 26px)`), with **no square frame** on the active heading; instead, the active heading's triangle (`.lt.cur`) is displayed **even bigger** (`clamp(29px, 8cqw, 40px)`). Tapping any indicator light jumps directly to that heading.
    - `#next` (`TURN <step>° STARBOARD ▶` / `TURN <step>° PORT ◀`) renders **grey** (`.t.alt`, still clickable) when the current heading has not been measured yet, turns **accent** (`.t.acc`) once the current heading is measured while headings remain (`abortMode`), and returns to **grey** (`.t.alt`) once all headings are measured (or in `remeasure` mode) so only `FINISH` renders **accent**.
    - The abort/finish navigation tile (`#exit`, right in Starboard, left in Port) reads `ABORT` until all $n$ headings in the active round are measured (`measured.every(Boolean)`), at which point it transforms into `FINISH` (accent tile, single tap → `review.html`). In `ABORT` mode, a quick tap is a no-op; holding for `1200ms` (`Mock.HOLD_MS`) sweeps a reddish overlay (`rgba(225,75,40,.46)` in Light / `rgba(245,58,74,.38)` in Night, distinct from `--port`) across `#exit` and navigates directly to `start.html` (or `review.html` during re-measurement) on completion.
+   - **Abort scope (production)**: edits are staged in a draft and committed only on `FINISH`. Aborting a *first* round discards the whole session (→ `start`); aborting a *second* round returns to `review` and discards only that round's partial readings; aborting a *single-heading re-measure* returns to `review` with the heading's previous reading restored (the prototype reset it to the `0°` default as soon as re-measurement began).
 4. **Uniform Inline Hold-to-Confirm (`HOLD_MS = 1200ms`)**:
    - Never use `window.confirm()`, small modal popups, or a separate confirmation page (`confirm.html` removed).
    - Every destructive or reset action (`ABORT` on `measure.html`/`review.html`, `#rePort`/`#reStbd` on `review.html`, `.del` `DELETE` on `saved.html`, and `#erase` `ERASE ALL DATA` on `settings.html`) binds `hold(el, HOLD_MS, ...)` with a live `requestAnimationFrame` progress bar (`--p: 0..1`) that resets immediately on release/cancel.
 5. **System Back Button, Persistence & Disabled Browser/OS Misc Interactions**:
    - Production app traps `popstate` via `history.pushState` so Android/iOS edge-back gestures do nothing.
-   - Every state transition and measurement change persists immediately to `localStorage` so reloading or reopening the PWA resumes at the exact workflow step.
+   - Every state transition and measurement change persists immediately to `localStorage` so reloading or reopening the PWA resumes at the exact workflow step. Setup and measurement resume from `deviator.active`; `deviation`, `saved` and `settings` resume from `deviator.nav`.
+   - **Screen router (production)**: a single page with a state-based router (no query-string state). Each screen exits explicitly: `setup` → `BACK` → `start`; `deviation` `CLOSE` returns to `saved` if it was opened from Saved, otherwise (opened from Review after saving, or from a share import) to `start`; `settings` `CLOSE` returns to whichever screen opened it (reachable from `start` and `deviation` only).
    - Globally disable all miscellaneous browser interactions across the app: prevent `contextmenu` (right-click / long-press menu), `selectstart` / text selection (`user-select: none`, except inside `<input>`), `dragstart` (`-webkit-user-drag: none`), `-webkit-touch-callout: none`, `-webkit-tap-highlight-color: transparent`, and `overscroll-behavior: none`.
-6. **External Favicon**:
-   - Link directly to `<link rel="icon" type="image/svg+xml" href="https://navigart.net/logo.svg">` (do not download a local copy unless explicitly requested).
+6. **Local Icons (production)**:
+   - The favicon and every PWA icon are **local files** derived from the Deviator curve-and-dot glyph used in the `start` wordmark (`favicon.svg`, `favicon.ico`, `192`/`512` PNG, maskable PNG, apple-touch icon), so installability and the offline app never depend on `navigart.net`. This replaces the prototype rule that linked `https://navigart.net/logo.svg` externally; the `WIP/mock/` pages keep the external link.
 
 ---
 
@@ -86,45 +92,55 @@ By discrete Fourier orthogonality over evenly spaced points:
 
 ### `localStorage` Keys
 - `deviator.theme`: `'light' | 'night' | 'auto'` (default `'auto'`)
-- `deviator.gps`: `'0' | '1'` (default `'0'`, debug device GPS cross-check)
-- `deviator.active`: JSON of in-progress measurement session (or `null` when idle)
-- `deviator.tables`: JSON array of saved tables (starts `[]`; pure `0.5°`-precision compass deviation only so harmonic fit & converter reproduce the exact Review curve bit-for-bit, formatted as symmetric integers in UI tables via `fmtDev`; timestamps stored internally in shortest ISO-8601 UTC `YYYY-MM-DDTHH:MM:SSZ`; default `title` is `""` and displays the local-time conversion of `createdAt` without duplicating it in metadata, moving the local time into the subtitle once the user sets a non-empty `title`; no measurement `ref` or `var` is ever persisted):
+- `deviator.active`: JSON of in-progress measurement session (or `null` when idle); versioned envelope `{ "v": 1, … }`. Holds raw chartplotter readings per round and heading, never derived deviations.
+- `deviator.nav`: `{ "v": 1, "screen": "deviation" | "saved" | "settings", "id"?: <table id>, "from"?: <screen> }`, the resume point and one-deep return target outside a measurement session (or absent).
+- `deviator.tables`: JSON array of saved tables (starts `[]`; pure `0.5°`-precision compass deviation only so harmonic fit & converter reproduce the exact Review curve bit-for-bit, formatted as symmetric integers in UI tables via `fmtDev`; timestamps stored internally in shortest ISO-8601 UTC `YYYY-MM-DDTHH:MM:SSZ`; default `title` is `""` and displays the local-time conversion of `createdAt` without duplicating it in metadata, moving the local time into the subtitle once the user sets a non-empty `title`; `rounds` records `'both' | 'stbd' | 'port'` for the `PORT-STBD` / `STBD` / `PORT` badge; no measurement `ref` or `var` is ever persisted):
   ```json
   {
     "id": "2026-11-17-mi3a1b",
     "title": "",
     "createdAt": "2026-11-17T21:15:08Z",
     "n": 8,
+    "rounds": "both",
     "dev": [-1.5, 2, 4, 3, -0.5, -3, -3.5, -3]
   }
   ```
 
 ### Share URL Hash Format
-- `https://deviator.navigart.net/#t=v1&title=<title>&d=<YYYY-MM-DD>&n=<6|8|12>&dev=<d0,d1,...>`
+- `https://deviator.navigart.net/#t=v1&title=<title>&d=<YYYY-MM-DD>&n=<6|8|12>&dev=<d0,d1,...>` with optional `&c=<YYYY-MM-DDTHH:MM:SSZ>` (full creation time) and `&r=<both|stbd|port>`; links without them still import (`createdAt` falls back to `<d>T00:00:00Z`, `rounds` to `both`).
+- **Import is silent**: opening a link saves the table (no confirmation screen), clears the hash with `history.replaceState` so a reload cannot import twice, skips a table whose `title`, `n` and `dev` match one already saved, rejects any `n` other than `6 | 8 | 12`, and opens the table in `deviation` (`CLOSE` → `start`).
 
 ---
 
 ## 4. Working with the Mocks & Automated Verification
 
-- **Mock Rules**: Keep exactly one HTML file per flow state in [`WIP/mock/`](WIP/mock/index.html) (`start.html`, `setup.html`, `measure.html`, `review.html`, `deviation-table.html`, `saved.html`, `settings.html`). Never create versioned duplicates (`v1`, `v2`).
+- **Mock Rules**: Keep exactly one HTML file per flow state in [`WIP/mock/`](WIP/mock/index.html) (`start.html`, `setup.html`, `measure.html`, `review.html`, `deviation.html`, `saved.html`, `settings.html`). Never create versioned duplicates (`v1`, `v2`).
 - **Local Server**:
   ```powershell
   npx --yes http-server WIP/mock -p 8080 -c-1 --silent
   ```
 - **Browser Verification**:
   Verify all 7 flow states across phone portrait (`390×844`), phone landscape (`844×390`), and tablet (`1024×768`) in both Light and Night modes, checking that `scrollWidth <= innerWidth`, `scrollHeight <= innerHeight`, and zero console/page errors occur. (When capturing headless Chromium screenshots on Windows, pass `--force-device-scale-factor=1 --window-size=540,860` because Windows enforces a `504px` minimum outer window width.)
-- **Current Page-by-Page Review Progress**:
-  - **Page 1 (`start.html`)**: Completed & signed off (starts empty with zero saved tables; `Open saved` appears once a table is saved).
-  - **Page 2 (`setup.html`)**: Completed & signed off.
-  - **Page 3 (`measure.html`)**: Completed & signed off (`measure-complete.html` removed; `measure.html?complete=1` covers the all-measured `FINISH` state, which now navigates directly to `review.html`).
-  - **Page 4 (`review.html`, merged with `finish.html` & single-heading remeasure)**: Completed & signed off (`SAVE TO DEVIATION TABLES` auto-saves as shortest ISO-8601 UTC `YYYY-MM-DDTHH:MM:SSZ` directly into `localStorage` and opens `deviation-table.html`).
-  - **Page 5 (`confirm.html`) & Page 6 (`save.html`)**: Removed (`confirm.html` replaced by `1200ms` inline `hold()`; `save.html` replaced by instant UTC timestamp auto-save + inline `saved.html` rename).
-  - **In Review (`deviation-table.html`, `saved.html`)**:
-    - `deviation-table.html`: Redesigned with header title/timestamp strip (`+TZ ↔ Z` toggle + inline `RENAME` drawer), borderless interactive curve chart (`8`-wind roses + click/drag sync + curve pill), clickable deviation grid, 3-way `COMPASS °C | MAGNETIC °M | TRUE °T` segmented selector, `measure.html`-matched 3-column magnifier + barrel tape (`CC↔MC` blue deviation band, `MC↔TC` variation band, stacked `CC/MC/TC` marks, inline `VARIATION ±30°` + `WMM2025 AUTO`), and 3-tile outputs (`Magnetic`/`Steer Compass`, `True`/`Magnetic`, `Dev · Error`).
-    - `saved.html`: Redesigned with free-form `title` (default `""`, displaying local `+TZ` converted from stored UTC `Z` with click-to-toggle `Z`), inline `RENAME` + compass-type examples, and `1200ms` hold `DELETE`.
-    - Remaining: `settings.html`.
-- **TODO (Run After All Pages Are Signed Off)**:
-  - Holistic end-of-pass review across the full `start → setup → measure ↔ review → deviation-table → saved → settings` flow: verify consistency between `review.html` and the rest of the measurement/table flow, audit Back/return paths on every screen (`setup.html`, `saved.html`, `settings.html`, `deviation-table.html`), and run full responsive & Light/Night verification across all 7 pages.
-- **Later `v2` / Production PWA Tasks (`docs/`)**:
-  - Define GitHub Pages `404.html` and offline/error fallback screens tailored to static hosting (`deviator.navigart.net`).
-  - Design share URL structure, rich link previews in messaging apps (since URL `#hash` fragments aren't seen by server scrapers / static meta tags), and mobile offline installed PWA schema registration (`manifest.json` `protocol_handlers`, deep links / `start_url` handling when offline).
+- **Page-by-Page Mock Sign-Off Status (All 7 Screens Complete)**:
+  - **Page 1 (`start.html`)**: Signed off (starts empty with zero saved deviations; `Open saved` / `Deviation` appears once saved; brand wordmark + logo link to `https://deviator.navigart.net`; bottom `#foot` strip `© 2026 NAVIGART by Gábor Csipek-Czigola` matching Review table header height with `©` → GitHub `LICENCE.md`, `2026` → repo, `NAVIGART` → `navigart.net`).
+  - **Page 2 (`setup.html`)**: Signed off (`6x`/`8x`/`12x` precision, `.dslider` start heading, turning direction, `MAGNETIC`/`TRUE` reference + WMM2025 auto-default; *known Back gap noted below*).
+  - **Page 3 (`measure.html`)**: Signed off (`measure-complete.html` removed; `measure.html?complete=1` covers the all-measured `FINISH` state → `review.html`; no debug GPS readout).
+  - **Page 4 (`review.html`, merged with `finish.html` & single-heading remeasure)**: Signed off (unified `44cqh` / `10E..10W` chart; `SAVE DEVIATION` persists `{ id, title: "", createdAt, n, rounds, dev }` and opens `deviation.html`; holding `◀ PORT` / `STARBOARD ▶` with no selection on a measured round starts re-measurement from the setup `start` heading).
+  - **Page 5 (`deviation.html`, formerly `deviation-table.html`)**: Signed off (unified `44cqh` top borderless chart matching `review.html` axes/rulers/labels/curve coordinates, blue `--ovl` points, no table grid; `#headBar` moved below chart with silent `+TZ ↔ Z` toggle and click-name `#renBox`; barrel tape + `VARIATION ±30°` with silent one-shot WMM2025 auto-fill and no `WMM2025 AUTO` button; neutral clickable 3-tile outputs `Magnetic`/`Compass`, `True`/`Magnetic`, and rotating `Compass Error` → `VARIATION + DEVIATION =` → `$var + $dev =`, flashing `--acc` on tap, aligned `1fr 1fr 1fr` with `[ SHARE | SETTINGS | CLOSE ]`).
+  - **Page 6 (`saved.html`)**: Signed off (empty default `title` shows local `+TZ` timestamp, silent `+TZ ↔ Z` toggle, top metadata line `PORT`/`STBD`/`PORT-STBD <n>x HEADING · D AVG <x>° MAX <y>`, clean subtitle without `"Tap to open"`, inline `RENAME` + compass-type examples, `1200ms` hold `DELETE`).
+  - **Page 7 (`settings.html`)**: Signed off (`Appearance` Light/Night/Auto, `Language`, `About`, `1200ms` hold `ERASE ALL DATA`, `CLOSE`; debug GPS cross-check removed).
+  - *(Removed states: `confirm.html` → inline `1200ms` holds; `save.html` → instant UTC save + inline rename; `measure-complete.html` → `FINISH` on `measure.html`.)*
+- **Production Build (`src/` → `docs/`) — Status & Commands**:
+  - Logic modules are plain ES modules with no dependencies and no DOM: `src/math.js` (norm/wrap, harmonic fit, `toMC`/`toCC`, conversion, deviation derivation, `snapHeading`), `src/wmm.js` (WMM2025), `src/time.js` (UTC/local timestamps), `src/store.js` (the only `localStorage` user; validates on read, never throws). UI, router and service worker follow.
+  - Run the unit tests with `npm test` (`node:test`, no installs): 37 tests covering the formulas above, NOAA's WMM2025 reference data, and storage corruption handling. **Run it after any change under `src/`.**
+  - Production deliberately differs from the mock in: setup `BACK`; origin-aware `deviation` `CLOSE`; circular `snapHeading`; symmetric rounding in `fmtSigned`/variation; staged-draft abort semantics; local icons; full degree-12 WMM with correct coefficients (the mock's embedded table has 14 wrong values and is degree 6); measured readings re-derived from raw COG.
+- **Next Steps — Building the Production PWA (`docs/`)**:
+  1. **Holistic Navigation & Flow Audit (resolved; implement in the router)**: `setup` `BACK` → `start`; `deviation` `CLOSE` is origin-aware (see §2 item 5).
+  2. **Cross-Viewport & Theme Verification**: Run automated headless checks across all 7 views at `390×844` (portrait), `844×390` (landscape `.tilt-guard`), and `1024×768` (tablet) in Light and Night modes (`scrollWidth <= innerWidth`, `scrollHeight <= innerHeight`, zero console/page errors).
+  3. **Production Zero-Dependency SPA Implementation (`docs/`)**:
+     - Migrate the validated `WIP/mock/` layout/CSS into a framework-free offline PWA under `docs/` (GitHub Pages, custom domain `deviator.navigart.net`): native ES modules from `src/`, no bundler; a tiny zero-dependency Node script copies `src/` into `docs/` and writes the service-worker precache list and cache version. A new service worker takes over only on the next cold start, never mid-measurement.
+     - Implement the real `localStorage` session state machine (`deviator.active`, `deviator.nav`, `deviator.tables`, `deviator.theme`), the `history.pushState` / `popstate` back-button trap, the silent URL-hash `#t=v1&...` share importer (see §3), `manifest.json` + service worker precaching, and the footer license link (`LICENCE.md` / `CC BY-SA 4.0`).
+     - Dev-only tooling (Playwright for the viewport/theme matrix) lives outside the shipped `docs/` tree; production stays zero-dependency.
+  4. **Later `v2` / Deployment Tasks (`docs/`)**:
+     - Define GitHub Pages `404.html` and offline/error fallback screens tailored to static hosting (`deviator.navigart.net`).
+     - Design share URL structure, rich link previews in messaging apps (since URL `#hash` fragments aren't seen by server scrapers / static meta tags), and mobile offline installed PWA schema registration (`manifest.json` `protocol_handlers`, deep links / `start_url` handling when offline).

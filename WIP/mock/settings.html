@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="shared.css">
 <link rel="icon" type="image/svg+xml" href="https://navigart.net/logo.svg">
 <style>
-  .app { grid-template-columns:1fr; grid-template-rows:auto auto auto 1fr auto auto; }
+  .app { grid-template-columns:1fr; grid-template-rows:auto auto 1fr auto auto; }
   #about { justify-content:flex-end; }
   #erase { justify-content:flex-end; min-height:clamp(60px,10cqh,96px); }
   #close { justify-content:center; align-items:center; text-align:center; min-height:clamp(56px,9cqh,88px); }
@@ -24,19 +24,16 @@
     return `<div class="chips">${opts.map(([v, l, dis]) => `<button class="chip${v === cur ? ' on' : ''}" data-k="${key}" data-v="${v}"${dis ? ' disabled' : ''}>${l}</button>`).join('')}</div>`;
   }
   function render() {
-    const theme = localStorage.getItem('deviator.theme') || 'auto', gps = localStorage.getItem('deviator.gps') || '0';
+    const theme = localStorage.getItem('deviator.theme') || 'auto';
     $('#app').innerHTML = `
       <div class="t" id="theme"><div class="k">Appearance</div>${chips('theme', [['light', 'LIGHT'], ['night', 'NIGHT'], ['auto', 'AUTO']], theme)}
         <div class="sub">Night is dim red for night vision. Auto follows the device.</div></div>
       <div class="t" id="lang"><div class="k">Language</div>${chips('lang', [['en', 'ENGLISH'], ['more', 'MORE LATER', true]], 'en')}</div>
-      <div class="t" id="gps"><div class="k">Debug · device GPS cross-check</div>${chips('gps', [['0', 'OFF'], ['1', 'ON']], gps)}
-        <div class="sub">A faint reading on the measurement screen. Never a substitute for the chartplotter COG.</div></div>
       <div class="t alt" id="about"><div class="k">About</div><div class="sub">Deviator works fully offline. Everything stays on this device; there is no account and no server.</div></div>
       <button type="button" class="t danger" id="erase"><div class="k">Hold to erase</div><div class="btn">ERASE ALL DATA</div></button>
       <a class="t acc" id="close" href="${from}"><div class="v md">CLOSE</div></a>`;
     document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
-      const k = b.dataset.k; if (k === 'theme') { localStorage.setItem('deviator.theme', b.dataset.v); Mock.applyTheme(); }
-      if (k === 'gps') localStorage.setItem('deviator.gps', b.dataset.v);
+      if (b.dataset.k === 'theme') { localStorage.setItem('deviator.theme', b.dataset.v); Mock.applyTheme(); }
       render();
     });
     Mock.hold($('#erase'), Mock.HOLD_MS, () => { localStorage.clear(); location.href = 'start.html'; });

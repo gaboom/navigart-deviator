@@ -11,6 +11,7 @@
   #list { display:flex; flex-direction:column; gap:var(--gap); overflow:auto; min-height:0; background:var(--gut); }
   .item { display:grid; grid-template-columns:minmax(0,1fr) clamp(76px,21cqw,98px); gap:var(--gap); flex:none; min-height:clamp(88px,14.5cqh,128px); }
   .card { justify-content:space-between; gap:clamp(4px,.8cqh,8px); }
+  .card .k { font-size:clamp(8.5px,2.35cqw,12.5px); letter-spacing:.06em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .title { font-variant-numeric:tabular-nums; font-size:clamp(16px,4.8cqw,26px); font-weight:500; line-height:1.15; word-break:break-word; }
   .side-acts { display:grid; grid-template-rows:1fr 1fr; gap:var(--gap); }
   .side-acts .t { align-items:center; justify-content:center; text-align:center; padding:4px; font-size:clamp(11px,3.1cqw,16px); font-weight:600; }
@@ -44,28 +45,30 @@
 
   let demoMode = q.has('demo') && !loadTables().length;
   let demoItems = [
-    { id: 'demo-1', title: '',                                    createdAt: '2026-11-17T21:15:08Z', n: 8,  dev: SAMPLE.avg.slice() },
-    { id: 'demo-2', title: 'Kittiwake · Main navigation compass', createdAt: '2026-10-09T14:22:00Z', n: 12, dev: [-1.5, 1, 3, 4.5, 4, 2.5, 0.5, -1.5, -3, -4, -4, -3] },
-    { id: 'demo-3', title: 'Seagull · Hand bearing compass',      createdAt: '2026-06-02T09:10:00Z', n: 6,  dev: [-1.5, 3, 3.5, 0.5, -3.5, -4] }
+    { id: 'demo-1', title: '',                                    createdAt: '2026-11-17T21:15:08Z', n: 8,  rounds: 'both', dev: SAMPLE.avg.slice() },
+    { id: 'demo-2', title: 'Kittiwake · Main navigation compass', createdAt: '2026-10-09T14:22:00Z', n: 12, rounds: 'stbd', dev: [-1.5, 1, 3, 4.5, 4, 2.5, 0.5, -1.5, -3, -4, -4, -3] },
+    { id: 'demo-3', title: 'Seagull · Hand bearing compass',      createdAt: '2026-06-02T09:10:00Z', n: 6,  rounds: 'port', dev: [-1.5, 3, 3.5, 0.5, -3.5, -4] }
   ];
   let editIdx = q.has('edit') ? +q.get('edit') : null;
   let showUtc = q.get('utc') === '1';
 
   const getItems = () => demoMode ? demoItems : loadTables();
   const commitItems = list => { if (demoMode) demoItems = list; else saveTables(list); };
-  const maxFmt = dev => {
-    if (!dev || !dev.length) return '0°';
-    const best = dev.reduce((a, b) => Math.abs(b) > Math.abs(a) ? b : a, 0);
-    return `max ${fmtDev(best)}`;
+  const statsFmt = t => {
+    const rd = t.rounds === 'port' ? 'PORT' : t.rounds === 'stbd' ? 'STBD' : 'PORT-STBD';
+    const d = t.dev || [];
+    const avgMag = d.length ? Math.round(d.reduce((s, v) => s + Math.abs(v), 0) / d.length) : 0;
+    const best = d.length ? d.reduce((a, b) => Math.abs(b) > Math.abs(a) ? b : a, 0) : 0;
+    return `${rd} ${t.n}x HEADING · D AVG ${avgMag}° MAX ${fmtDev(best)}`;
   };
   const openHref = t => demoMode
-    ? `deviation-table.html?title=${encodeURIComponent(t.title)}&createdAt=${encodeURIComponent(t.createdAt)}&n=${t.n}`
-    : `deviation-table.html?id=${encodeURIComponent(t.id)}`;
+    ? `deviation.html?title=${encodeURIComponent(t.title)}&createdAt=${encodeURIComponent(t.createdAt)}&n=${t.n}`
+    : `deviation.html?id=${encodeURIComponent(t.id)}`;
 
   function render() {
     const items = getItems();
     const body = !items.length
-      ? `<div class="t empty"><div class="k">No saved deviation tables</div><div class="sub">Complete a compass swing to save one automatically.</div></div>`
+      ? `<div class="t empty"><div class="k">No saved deviations</div><div class="sub">Complete a compass swing to save one automatically.</div></div>`
       : items.map((t, i) => {
           const hasTitle = Boolean(t.title && t.title.trim());
           const stamp = t.createdAt || t.date;
@@ -85,11 +88,11 @@
           const tsTitle = `<span class="ts-toggle" title="Click to switch local +TZ / UTC Z">${fmtTime(stamp, { utc: showUtc, sec: true })}</span>`;
           const tsSub   = `<span class="ts-toggle" title="Click to switch local +TZ / UTC Z">${fmtTime(stamp, { utc: showUtc, sec: false })}</span>`;
           const displayTitle = hasTitle ? t.title : tsTitle;
-          const subTxt = hasTitle ? `Tap to open · ${tsSub}` : 'Tap to open';
+          const subTxt = hasTitle ? tsSub : '&nbsp;';
           return `
             <div class="item">
               <a class="t alt card" href="${openHref(t)}">
-                <div class="k">${t.n} headings · ${maxFmt(t.dev)}</div>
+                <div class="k">${statsFmt(t)}</div>
                 <div class="title">${displayTitle}</div>
                 <div class="sub">${subTxt}</div>
               </a>

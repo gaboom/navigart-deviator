@@ -1,7 +1,7 @@
 {
   "name": "Deviator",
   "short_name": "Deviator",
-  "description": "Swing your compass. Build your deviation table. Convert any course. Offline, on any device.",
+  "description": "Swing your compass. Measure your deviation. Convert any course. Offline, on any device.",
   "start_url": "start.html",
   "display": "standalone",
   "orientation": "portrait-primary",

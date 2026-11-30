@@ -5,7 +5,7 @@
   --frame:#0d0d0d; --gut:#1a1a1a; --tile:#f3f1ec; --tile2:#e2ddd1; --fg:#111; --muted:#5d5a52;
   --acc:#0050c8; --accfg:#fff; --curve:#111; --pt:#c0392b; --line:#d3ccbc;
   --stbd:#1a8f3c; --port:#c62828; --ovl:#0050c8; --danger:#a01010; --dangerfg:#fff;
-  --gap:3px;
+  --gap:3px; --chart-h:44cqh;
 }
 body.night {
   --frame:#000; --gut:#000; --tile:#130302; --tile2:#1e0604; --fg:#ff5a4d; --muted:#9a3329;
@@ -70,12 +70,14 @@ button.t:active, a.t:active { filter:brightness(.88); }
 .chip.on { background:var(--fg); color:var(--tile); }
 .chip:disabled { opacity:.35; cursor:default; }
 
-/* Heading tape + stepper buttons: shared by measure and deviation table */
+/* Heading tape + stepper buttons: shared by measure and deviation */
 #tapeT { grid-area:tape; display:grid; grid-template-columns:clamp(56px,15cqw,88px) minmax(0,1fr) clamp(56px,15cqw,88px); grid-template-rows:minmax(0,1fr); gap:var(--gap); height:clamp(58px,9.5cqh,88px); }
 #tapeT button { font:inherit; border:0; background:var(--tile2); color:var(--fg); font-size:clamp(28px,8cqmin,48px); font-weight:300; cursor:pointer; }
 #tapeT button:active { background:var(--fg); color:var(--tile); }
 #tape { background:var(--tile); cursor:ew-resize; touch-action:none; min-width:0; min-height:0; width:100%; height:100%; }
 canvas { display:block; width:100%; height:100%; contain:size; }
+.dev-chart { padding:0; height:100%; }
+.dev-chart canvas { cursor:crosshair; touch-action:pan-y; }
 
 /* Hold-to-confirm */
 .hold { touch-action:none; }
@@ -283,7 +285,6 @@ body.night .tape-mark.mc::before, body.night .tape-mark .tm-mc { color:var(--fg)
 .abort-hold:active { filter:none; }
 .abort-hold::before { background:rgba(225,75,40,.46); z-index:1; }
 body.night .abort-hold::before { background:rgba(245,58,74,.38); }
-.gps     { position:absolute; right:clamp(8px,2.2cqmin,18px); bottom:clamp(6px,1.8cqmin,14px); font-size:clamp(10px,2.5cqmin,13px); opacity:.3; }
 
 /* Hero numerals: sized from the tile's own width and container height */
 .cq   { container-type:inline-size; }

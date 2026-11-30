@@ -43,13 +43,14 @@
     catch (e) { return []; }
   }
   function saveTables(list) { localStorage.setItem(TABLES_KEY, JSON.stringify(list)); }
-  function saveNewTable({ n, dev, title }) {
+  function saveNewTable({ n, dev, title, rounds }) {
     const stamp = nowUtc(), date = stamp.slice(0, 10);
     const entry = {
       id: `${date}-${Date.now().toString(36)}`,
       title: (title || '').trim(),
       createdAt: stamp,
       n,
+      rounds: rounds || 'both',
       dev: dev.map(v => Math.round(v * 2) / 2)
     };
     const list = loadTables();
@@ -206,7 +207,7 @@
 
   /* ---------- Sample measurement (East = +). Starboard round and port round differ by turning lag ---------- */
   const SAMPLE = {
-    title: 'Kittiwake · Main navigation compass', date: '2026-10-09',
+    title: 'Kittiwake · Main navigation compass', date: '2026-10-09', createdAt: '2026-10-09T14:22:00Z',
     H:    [0, 45, 90, 135, 180, 225, 270, 315],
     stbd: [-2.0, 1.5, 4.0, 2.5, 0.0, -3.0, -4.5, -4.0],
     port: [-1.0, 2.5, 5.0, 3.5, 1.0, -2.0, -3.5, -3.0]
@@ -246,7 +247,7 @@
     });
     const rounded = exactAvg.map(roundDev);
     const avg = exactAvg;
-    const t = raw.has('title') ? P.title : SAMPLE.title, cr = raw.get('createdAt') || '';
+    const t = raw.has('title') ? P.title : SAMPLE.title, cr = raw.get('createdAt') || (raw.has('date') ? P.date : SAMPLE.createdAt);
     return { title: t, displayTitle: t || fmtLocal(cr || P.date, true), createdAt: cr, date: P.date || SAMPLE.date, H, stbd, port, avg, rounded, hasS, hasP, modeFor, fit: fit(H, avg) };
   }
 
@@ -474,7 +475,7 @@
     let m = 0;
     for (let c = 0; c <= 360; c += 2) m = Math.max(m, Math.abs(o.fit.dev(c)));
     (o.sets || []).forEach(S => S.pts.forEach(p => m = Math.max(m, Math.abs(p[1]))));
-    m = Math.max(5, Math.ceil(m + 1));
+    m = Math.max(10, Math.ceil((m + 0.5) / 2) * 2);
     const X = c => padL + c / 360 * pw, Y = d => padT + ph / 2 - d / m * (ph / 2);
     cv._plotBounds = { padL, pw, padT, ph };
 
@@ -669,7 +670,6 @@
       <div class="t" id="steerT">
         <div class="k">Steer · compass course</div>
         <div class="v hero-cc" id="steer"></div>
-        <div class="gps" id="gps"></div>
       </div>
       <div class="t" id="cogZone">
         <div class="k cog-title">Measure · course over ground</div>
@@ -752,7 +752,6 @@
       $('#vm').disabled = !boxOpen || ref !== 'T';
       $('#vp').disabled = !boxOpen || ref !== 'T';
       $('#varVal').textContent = ref === 'T' ? fmtSigned(vr) : '';
-      $('#gps').textContent = localStorage.getItem('deviator.gps') !== '1' ? '' : `GPS ${fmt3(vals[k] + 1)}${ref === 'T' ? 'T' : 'M'} · debug`;
       const isPort = dir === 'port';
       const triPts = !isPort ? '4,3 24,14 4,25' : '24,3 4,14 24,25';
       const triSvg = filled =>
