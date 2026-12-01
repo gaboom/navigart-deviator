@@ -11,7 +11,9 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # Pinned, not ubuntu-latest: `playwright-core install --with-deps` only supports the Ubuntu/Debian releases it knows,
+    # and fails instantly when the latest label moves to a newer image than the locked Playwright version supports.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
