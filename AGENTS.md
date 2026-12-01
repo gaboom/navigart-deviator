@@ -85,6 +85,10 @@ By discrete Fourier orthogonality over evenly spaced points:
    - Globally disable all miscellaneous browser interactions across the app: prevent `contextmenu` (right-click / long-press menu), `selectstart` / text selection (`user-select: none`, except inside `<input>`), `dragstart` (`-webkit-user-drag: none`), `-webkit-touch-callout: none`, `-webkit-tap-highlight-color: transparent`, and `overscroll-behavior: none`.
 6. **Local Icons (production)**:
    - The favicon and every PWA icon are **local files** derived from the Deviator curve-and-dot glyph used in the `start` wordmark (`favicon.svg`, `favicon.ico`, `192`/`512` PNG, maskable PNG, apple-touch icon), so installability and the offline app never depend on `navigart.net`. This replaces the prototype rule that linked `https://navigart.net/logo.svg` externally; the `WIP/mock/` pages keep the external link.
+7. **Analytics (Google Tag Manager)**:
+   - The only third-party request is the navigart.net GTM container `GTM-5WJQTQDZ` (shared with the other navigart.net sites), injected by an inline snippet in `src/public/index.html` (never edit `docs/index.html` by hand; `npm run build` regenerates it).
+   - Guards, keep all three: it runs only when `location.hostname === 'deviator.navigart.net'` (never localhost, `file://` or e2e); it starts on the window `load` event, after `main.js` has imported and cleared a `#t=…` share hash; and it is skipped if a `#t=` hash is still present. A shared table's title and readings must never reach analytics. It loads async and the service worker ignores cross-origin requests, so offline use is unaffected.
+   - If the container ever enables history-change tracking, the back-trap `history.pushState` calls may register as extra page views; keep share data out of any custom `dataLayer` event.
 
 ---
 

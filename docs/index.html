@@ -17,6 +17,24 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="styles/app.css">
 <link rel="stylesheet" href="styles/screens.css">
+<!-- Google Tag Manager (navigart.net container). Production host only: never on localhost or in tests.
+     Started on 'load' (after the app has consumed and cleared a #t=... share hash) and skipped if a share hash is
+     still present, so a shared table's title and readings are never sent to analytics. Async: offline use is unaffected. -->
+<script>
+if (location.hostname === 'deviator.navigart.net') {
+  window.addEventListener('load', function () {
+    if (/^#t=/.test(location.hash)) return;
+    (function (w, d, s, l, i) {
+      w[l] = w[l] || [];
+      w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+      var f = d.getElementsByTagName(s)[0], j = d.createElement(s), dl = l !== 'dataLayer' ? '&l=' + l : '';
+      j.async = true;
+      j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i + dl;
+      f.parentNode.insertBefore(j, f);
+    })(window, document, 'script', 'dataLayer', 'GTM-5WJQTQDZ');
+  });
+}
+</script>
 </head>
 <body>
 <div class="app" id="app"></div>
